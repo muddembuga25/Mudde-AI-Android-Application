@@ -27,6 +27,7 @@ import {
   convertCurrency,
   formatCurrency,
   formatPaymentMethodLabel,
+  formatReceiptItemsSummary,
 } from '../utils/billingMath';
 import { StatusBadge } from './StatusBadge';
 
@@ -100,7 +101,10 @@ export function OverviewView({
   const matchedReceipts = q
     ? receipts.filter((rct) => {
         const cl = clientMap.get(rct.clientId);
-        return `${rct.receiptNumber} ${rct.referenceId} ${cl?.name ?? ''} ${rct.notes ?? ''}`
+        const itemText = (rct.lineItems ?? [])
+          .map((li) => `${li.description} ${li.specs} ${li.serialNumber ?? ''} ${li.warranty ?? ''}`)
+          .join(' ');
+        return `${rct.receiptNumber} ${rct.referenceId} ${cl?.name ?? ''} ${itemText} ${rct.notes ?? ''}`
           .toLowerCase()
           .includes(q);
       })
@@ -730,6 +734,7 @@ export function OverviewView({
             ) : (
               recentReceipts.map((rct: Receipt) => {
                 const client = clientMap.get(rct.clientId);
+                const productSummary = formatReceiptItemsSummary(rct, 1);
                 return (
                   <div
                     key={rct.id}
@@ -751,7 +756,7 @@ export function OverviewView({
                       <div className="mt-1 truncate text-xs text-slate-300">
                         {client?.name ?? 'Client'} ·{' '}
                         <span className="text-slate-400">
-                          {formatPaymentMethodLabel(rct.paymentMethod)}
+                          {productSummary || formatPaymentMethodLabel(rct.paymentMethod)}
                         </span>
                       </div>
                     </div>

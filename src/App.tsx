@@ -68,6 +68,7 @@ export default function App() {
     receipt?: Receipt | null;
     preselectedInvoiceId?: string;
     preselectedClientId?: string;
+    preselectedCatalogItem?: CatalogItem | null;
   }>({ open: false });
 
   const [clientModalState, setClientModalState] = useState<{
@@ -434,6 +435,7 @@ export default function App() {
       paymentMethod: PaymentMethod;
       referenceId: string;
       status: ReceiptStatus;
+      lineItems?: LineItem[];
       notes: string;
     },
     existingId?: string
@@ -736,6 +738,13 @@ export default function App() {
                   preselectedCatalogItem: item,
                 })
               }
+              onReceiptCatalogItem={(item) =>
+                setReceiptModalState({
+                  open: true,
+                  receipt: null,
+                  preselectedCatalogItem: item,
+                })
+              }
             />
           )}
 
@@ -775,6 +784,7 @@ export default function App() {
           initialReceipt={receiptModalState.receipt}
           preselectedInvoiceId={receiptModalState.preselectedInvoiceId}
           preselectedClientId={receiptModalState.preselectedClientId}
+          preselectedCatalogItem={receiptModalState.preselectedCatalogItem}
           nextReceiptNumber={nextReceiptNumber}
           onClose={() => setReceiptModalState({ open: false })}
           onQuickCreateClient={handleQuickCreateClient}

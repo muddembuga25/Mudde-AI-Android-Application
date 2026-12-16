@@ -6,6 +6,7 @@ import {
   calculateInvoiceTotals,
   formatCurrency,
   formatPaymentMethodLabel,
+  formatReceiptItemsSummary,
 } from './billingMath';
 import { generatePdfBlobAsync } from './pdfGenerator';
 
@@ -54,9 +55,10 @@ export function buildPdfShareSummary(
       const rct = db.receipts.find((r) => r.id === target.receiptId);
       if (!rct) return `${brand} Official Receipt PDF (${filename})`;
       const client = db.clients.find((c) => c.id === rct.clientId);
+      const itemSummary = formatReceiptItemsSummary(rct, 3);
       return `${brand} Official Receipt ${rct.receiptNumber}${
         client ? ` from ${client.name}` : ''
-      } — Amount Received: ${formatCurrency(
+      }${itemSummary ? ` — Items: ${itemSummary}` : ''} — Amount Received: ${formatCurrency(
         rct.amount,
         rct.currency
       )} via ${formatPaymentMethodLabel(rct.paymentMethod)}. (${filename})`;

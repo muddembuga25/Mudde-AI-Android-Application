@@ -67,6 +67,7 @@ export interface Receipt {
   paymentMethod: PaymentMethod;
   referenceId: string;
   status: ReceiptStatus;
+  lineItems?: LineItem[];
   notes?: string;
   createdAt: string;
 }

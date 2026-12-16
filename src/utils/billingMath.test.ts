@@ -376,3 +376,61 @@ test('reconcileAllInvoices converts cross-currency receipts when exchange rates 
   assert.equal(reconciled[0].status, 'PARTIALLY_PAID');
 });
 
+test('formatReceiptItemsSummary and computeClientLedger include product details on standalone receipts', async () => {
+  const { formatReceiptItemsSummary } = await import('./billingMath');
+  const receiptWithItems: Receipt = {
+    id: 'rct-pos-1',
+    receiptNumber: 'RCT-2026-0101',
+    clientId: 'cli-pos',
+    currency: 'USD',
+    paymentDate: '2026-12-01',
+    amount: 2596,
+    paymentMethod: 'CARD_POS',
+    referenceId: 'POS-9910',
+    status: 'PAID',
+    createdAt: '2026-12-01T10:00:00Z',
+    lineItems: [
+      {
+        id: 'li-r1',
+        description: 'MacBook Pro 14" M4 Pro',
+        specs: '24GB RAM · 1TB SSD',
+        serialNumber: 'C02M4PRO99',
+        warranty: '12 Months',
+        quantity: 1,
+        unitPrice: 2200,
+        discountPercent: 0,
+        taxPercent: 18,
+      },
+      {
+        id: 'li-r2',
+        description: 'USB-C NVMe Dock',
+        specs: 'Thunderbolt 4',
+        quantity: 2,
+        unitPrice: 120,
+        discountPercent: 0,
+        taxPercent: 18,
+      },
+    ],
+  };
+
+  assert.equal(
+    formatReceiptItemsSummary(receiptWithItems, 2),
+    'MacBook Pro 14" M4 Pro [S/N: C02M4PRO99], USB-C NVMe Dock ×2'
+  );
+  assert.equal(
+    formatReceiptItemsSummary(receiptWithItems, 1),
+    'MacBook Pro 14" M4 Pro [S/N: C02M4PRO99] (+1 more)'
+  );
+  assert.equal(formatReceiptItemsSummary({ lineItems: undefined }), '');
+
+  const ledger = computeClientLedger('cli-pos', [], [receiptWithItems], 'USD', {
+    USD: 1,
+    UGX: 3700,
+    ZAR: 18,
+  });
+  assert.equal(ledger.baseCurrencyBilled, 2596);
+  assert.equal(ledger.baseCurrencyPaid, 2596);
+  assert.equal(ledger.baseCurrencyBalanceDue, 0);
+  assert.match(ledger.transactions[0].description, /MacBook Pro 14" M4 Pro/);
+  assert.match(ledger.transactions[0].description, /\(Direct Sale\)/);
+});

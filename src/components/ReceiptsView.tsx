@@ -7,7 +7,11 @@ import type {
   Receipt,
   ReceiptStatus,
 } from '../types/billing';
-import { formatCurrency, formatPaymentMethodLabel } from '../utils/billingMath';
+import {
+  formatCurrency,
+  formatPaymentMethodLabel,
+  formatReceiptItemsSummary,
+} from '../utils/billingMath';
 import { ConfirmDialog } from './ConfirmDialog';
 import { StatusBadge } from './StatusBadge';
 
@@ -63,7 +67,10 @@ export function ReceiptsView({
       if (query) {
         const client = clientMap.get(rct.clientId);
         const inv = rct.invoiceId ? invoiceMap.get(rct.invoiceId) : undefined;
-        const hay = `${rct.receiptNumber} ${rct.referenceId} ${client?.name ?? ''} ${inv?.invoiceNumber ?? ''} ${rct.notes ?? ''}`.toLowerCase();
+        const itemText = (rct.lineItems ?? [])
+          .map((li) => `${li.description} ${li.specs} ${li.serialNumber ?? ''} ${li.warranty ?? ''}`)
+          .join(' ');
+        const hay = `${rct.receiptNumber} ${rct.referenceId} ${client?.name ?? ''} ${inv?.invoiceNumber ?? ''} ${itemText} ${rct.notes ?? ''}`.toLowerCase();
         if (!hay.includes(query)) return false;
       }
       return true;
@@ -164,6 +171,7 @@ export function ReceiptsView({
               {filtered.map((rct) => {
                 const client = clientMap.get(rct.clientId);
                 const linkedInv = rct.invoiceId ? invoiceMap.get(rct.invoiceId) : undefined;
+                const productSummary = formatReceiptItemsSummary(rct, 2);
                 return (
                   <div key={rct.id} className="p-4 space-y-3">
                     <div className="flex items-start justify-between gap-3">
@@ -177,6 +185,11 @@ export function ReceiptsView({
                         <div className="mt-1 text-sm font-semibold text-slate-100 truncate">
                           {client?.name ?? 'Unknown Client'}
                         </div>
+                        {productSummary && (
+                          <div className="mt-0.5 text-xs text-sky-300 break-words">
+                            {productSummary}
+                          </div>
+                        )}
                         <div className="mt-0.5 text-xs text-slate-400">
                           {formatPaymentMethodLabel(rct.paymentMethod)}
                           {rct.referenceId ? ` · Ref: ${rct.referenceId}` : ''}
@@ -201,9 +214,9 @@ export function ReceiptsView({
 
                     <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
                       <span>
-                        Invoice:{' '}
+                        {linkedInv ? 'Invoice: ' : 'Type: '}
                         <span className="font-mono text-slate-200">
-                          {linkedInv ? linkedInv.invoiceNumber : 'Standalone'}
+                          {linkedInv ? linkedInv.invoiceNumber : productSummary ? 'Direct Sale' : 'Standalone'}
                         </span>
                       </span>
 
@@ -261,6 +274,7 @@ export function ReceiptsView({
                   {filtered.map((rct) => {
                     const client = clientMap.get(rct.clientId);
                     const linkedInv = rct.invoiceId ? invoiceMap.get(rct.invoiceId) : undefined;
+                    const productSummary = formatReceiptItemsSummary(rct, 2);
                     return (
                       <tr
                         key={rct.id}
@@ -270,10 +284,15 @@ export function ReceiptsView({
                           {rct.receiptNumber}
                         </td>
                         <td className="px-4 py-3 font-medium text-slate-100">
-                          {client?.name ?? 'Unknown Client'}
+                          <div>{client?.name ?? 'Unknown Client'}</div>
+                          {productSummary && (
+                            <div className="text-[11px] font-normal text-sky-300 mt-0.5">
+                              {productSummary}
+                            </div>
+                          )}
                         </td>
                         <td className="px-4 py-3 font-mono text-slate-300 whitespace-nowrap">
-                          {linkedInv ? linkedInv.invoiceNumber : 'Standalone'}
+                          {linkedInv ? linkedInv.invoiceNumber : productSummary ? 'Direct Sale' : 'Standalone'}
                         </td>
                         <td className="px-4 py-3 font-mono text-slate-300 tabular-nums whitespace-nowrap">
                           {rct.paymentDate}

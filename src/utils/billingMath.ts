@@ -413,14 +413,22 @@ export function computeClientLedger(
       );
     }
 
+    const itemSummary = formatReceiptItemsSummary(rct, 1);
+    const channelText = `${formatPaymentMethodLabel(rct.paymentMethod)}${
+      rct.referenceId ? ` · Ref ${rct.referenceId}` : ''
+    }`;
+    const descParts = [
+      itemSummary || '',
+      channelText,
+      !rct.invoiceId ? '(Direct Sale)' : '',
+    ].filter(Boolean);
+
     transactions.push({
       id: rct.id,
       date: rct.paymentDate,
       type: 'RECEIPT',
       reference: rct.receiptNumber,
-      description: `${formatPaymentMethodLabel(rct.paymentMethod)}${
-        rct.referenceId ? ` · Ref ${rct.referenceId}` : ''
-      }${!rct.invoiceId ? ' (Direct Sale)' : ''}`,
+      description: descParts.join(' · '),
       currency: rct.currency,
       debit: 0,
       credit: effectiveCredit,
@@ -489,5 +497,20 @@ export function formatLineItemDetails(
   if (item.serialNumber?.trim()) parts.push(`S/N: ${item.serialNumber.trim()}`);
   if (item.warranty?.trim()) parts.push(`Warranty: ${item.warranty.trim()}`);
   return parts.join(' · ');
+}
+
+export function formatReceiptItemsSummary(
+  receipt: Pick<Receipt, 'lineItems'>,
+  maxVisible: number = 2
+): string {
+  const items = (receipt.lineItems ?? []).filter((li) => li.description.trim().length > 0);
+  if (items.length === 0) return '';
+  const shown = items.slice(0, Math.max(1, maxVisible)).map((li) => {
+    const qtyLabel = li.quantity !== 1 ? ` ×${li.quantity}` : '';
+    const sn = li.serialNumber?.trim() ? ` [S/N: ${li.serialNumber.trim()}]` : '';
+    return `${li.description.trim()}${qtyLabel}${sn}`;
+  });
+  const extra = items.length - shown.length;
+  return extra > 0 ? `${shown.join(', ')} (+${extra} more)` : shown.join(', ');
 }
 

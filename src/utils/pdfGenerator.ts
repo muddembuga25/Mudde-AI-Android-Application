@@ -764,19 +764,23 @@ function renderReceiptPdf(doc: jsPDF, db: AppDatabase, receipt: Receipt): void {
   y += 38;
 
   // Received From & Invoice Allocation Details (with wrapping)
+  const receiptItems = receipt.lineItems ?? [];
+
   y = drawSectionHeading(doc, y, 'Payer & Allocation Details');
   const details: Array<[string, string]> = [
     ['Received From', client?.name ?? 'Client'],
     ['Contact Person', client ? `${client.contactPerson} (${client.phone})` : '—'],
-    ['Client Email', client?.email ?? '—'],
-    ['Billing Address', client?.billingAddress ?? '—'],
+    ['Client Email', client?.email || '—'],
+    ['Billing Address', client?.billingAddress || '—'],
     ['Payment Channel', formatPaymentMethodLabel(receipt.paymentMethod)],
     ['Transaction / Reference ID', receipt.referenceId || '—'],
     [
       'Applied To Invoice',
       linkedInvoice
         ? linkedInvoice.invoiceNumber
-        : 'Standalone Receipt (General Account)',
+        : receiptItems.length > 0
+          ? 'Direct Sale Receipt (Itemized)'
+          : 'Standalone Receipt (General Account)',
     ],
   ];
 
@@ -835,6 +839,174 @@ function renderReceiptPdf(doc: jsPDF, db: AppDatabase, receipt: Receipt): void {
     doc.text(valLines, PAGE_W - MARGIN_X - 4, y + 5.4, { align: 'right' });
     y += rowH;
   });
+
+  if (receiptItems.length > 0) {
+    const receiptTotals = calculateInvoiceTotals(
+      receiptItems,
+      receipt.amount,
+      receipt.currency
+    );
+    y += 8;
+    y = ensureSpace(doc, y, 28, company, `Receipt ${receipt.receiptNumber}`);
+    y = drawSectionHeading(
+      doc,
+      y,
+      `Products & Hardware Delivered (${receiptItems.length})`
+    );
+
+    const drawReceiptItemsHeader = (currY: number): number => {
+      doc.setFillColor(...INK_DARK);
+      doc.rect(MARGIN_X, currY, CONTENT_W, 8, 'F');
+      drawTableHeaderRule(doc, currY + 8);
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(7.4);
+      doc.setTextColor(255, 255, 255);
+      doc.text('#', MARGIN_X + 3, currY + 5.2);
+      doc.text('PRODUCT / SPECS / SERIAL', MARGIN_X + 10, currY + 5.2);
+      doc.text('QTY', MARGIN_X + 106, currY + 5.2, { align: 'right' });
+      doc.text('UNIT PRICE', MARGIN_X + 132, currY + 5.2, { align: 'right' });
+      doc.text('DISC / TAX', MARGIN_X + 153, currY + 5.2, { align: 'right' });
+      doc.text('LINE TOTAL', PAGE_W - MARGIN_X - 3, currY + 5.2, { align: 'right' });
+      return currY + 8;
+    };
+
+    y = drawReceiptItemsHeader(y);
+
+    receiptItems.forEach((item, idx) => {
+      const calc = calculateLineItemTotals(item, receipt.currency);
+      const descLines = doc.splitTextToSize(item.description || 'Product Item', 84);
+      const detailsText = formatLineItemDetails(item);
+      const specLines = detailsText ? doc.splitTextToSize(detailsText, 84) : [];
+      const rowHeight = Math.max(
+        10.2,
+        descLines.length * 4.1 + specLines.length * 3.7 + 5
+      );
+
+      if (y + rowHeight > FOOTER_Y - 12) {
+        doc.addPage();
+        y = drawContinuationHeader(
+          doc,
+          company,
+          `Receipt ${receipt.receiptNumber}`
+        );
+        y = drawReceiptItemsHeader(y);
+      }
+
+      if (idx % 2 === 1) {
+        doc.setFillColor(...SURFACE_SUBTLE);
+        doc.rect(MARGIN_X, y, CONTENT_W, rowHeight, 'F');
+      }
+      doc.setDrawColor(...LINE_HAIRLINE);
+      doc.setLineWidth(0.25);
+      doc.line(MARGIN_X, y + rowHeight, PAGE_W - MARGIN_X, y + rowHeight);
+
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(...INK_LIGHT);
+      doc.text(String(idx + 1).padStart(2, '0'), MARGIN_X + 3, y + 5.4);
+
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(8.4);
+      doc.setTextColor(...INK_DARK);
+      doc.text(descLines, MARGIN_X + 10, y + 5.2);
+
+      if (specLines.length > 0) {
+        doc.setFont('helvetica', 'normal');
+        doc.setFontSize(7.4);
+        doc.setTextColor(...INK_MUTED);
+        doc.text(specLines, MARGIN_X + 10, y + 5.2 + descLines.length * 4.1);
+      }
+
+      doc.setFont('courier', 'normal');
+      doc.setFontSize(8);
+      doc.setTextColor(...INK_DARK);
+      doc.text(String(item.quantity), MARGIN_X + 106, y + 5.4, { align: 'right' });
+      doc.text(
+        formatCurrency(item.unitPrice, receipt.currency),
+        MARGIN_X + 132,
+        y + 5.4,
+        { align: 'right' }
+      );
+      doc.setFontSize(7.4);
+      doc.setTextColor(...INK_MUTED);
+      doc.text(
+        `${item.discountPercent}% / ${item.taxPercent}%`,
+        MARGIN_X + 153,
+        y + 5.4,
+        { align: 'right' }
+      );
+      doc.setFont('courier', 'bold');
+      doc.setFontSize(8.2);
+      doc.setTextColor(...INK_DARK);
+      doc.text(
+        formatCurrency(calc.lineTotal, receipt.currency),
+        PAGE_W - MARGIN_X - 3,
+        y + 5.4,
+        { align: 'right' }
+      );
+      y += rowHeight;
+    });
+
+    y += 5;
+    const summaryW = 76;
+    const summaryX = PAGE_W - MARGIN_X - summaryW;
+    const summaryRows: Array<{
+      label: string;
+      val: string;
+      bold?: boolean;
+      color?: [number, number, number];
+    }> = [
+      { label: 'Subtotal', val: formatCurrency(receiptTotals.subtotal, receipt.currency) },
+      ...(receiptTotals.totalDiscount > 0
+        ? [
+            {
+              label: 'Discounts',
+              val: `-${formatCurrency(receiptTotals.totalDiscount, receipt.currency)}`,
+            },
+          ]
+        : []),
+      { label: 'Tax / VAT', val: formatCurrency(receiptTotals.totalTax, receipt.currency) },
+      {
+        label: 'Items Total',
+        val: formatCurrency(receiptTotals.grandTotal, receipt.currency),
+        bold: true,
+      },
+      {
+        label: 'Amount Paid',
+        val: formatCurrency(receipt.amount, receipt.currency),
+        bold: true,
+        color: ACCENT_EMERALD,
+      },
+      ...(receiptTotals.balanceDue > 0.01
+        ? [
+            {
+              label: 'Remaining Balance',
+              val: formatCurrency(receiptTotals.balanceDue, receipt.currency),
+              bold: true,
+              color: ACCENT_AMBER,
+            },
+          ]
+        : []),
+    ];
+
+    const boxH = summaryRows.length * 5.6 + 6;
+    y = ensureSpace(doc, y, boxH + 6, company, `Receipt ${receipt.receiptNumber}`);
+    doc.setFillColor(...SURFACE_SUBTLE);
+    doc.setDrawColor(...LINE_HAIRLINE);
+    doc.roundedRect(summaryX, y, summaryW, boxH, 1.4, 1.4, 'FD');
+
+    let sy = y + 5.2;
+    summaryRows.forEach((row) => {
+      doc.setFont('helvetica', row.bold ? 'bold' : 'normal');
+      doc.setFontSize(row.bold ? 8.2 : 7.8);
+      doc.setTextColor(...(row.color ?? (row.bold ? INK_DARK : INK_MUTED)));
+      doc.text(row.label, summaryX + 3.5, sy);
+      doc.setFont('courier', row.bold ? 'bold' : 'normal');
+      doc.text(row.val, summaryX + summaryW - 3.5, sy, { align: 'right' });
+      sy += 5.6;
+    });
+    y += boxH;
+  }
 
   if (receipt.notes) {
     y += 8;

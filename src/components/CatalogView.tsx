@@ -3,6 +3,7 @@ import {
   Laptop,
   Pencil,
   Plus,
+  Receipt as ReceiptIcon,
   Search,
   Trash2,
   X,
@@ -25,6 +26,7 @@ interface CatalogViewProps {
   onUpdateCatalogItem: (item: CatalogItem) => void;
   onDeleteCatalogItem: (itemId: string) => void;
   onQuoteCatalogItem: (item: CatalogItem) => void;
+  onReceiptCatalogItem: (item: CatalogItem) => void;
 }
 
 const CATEGORY_TABS: Array<{ value: CatalogCategory | 'ALL'; label: string }> = [
@@ -72,6 +74,7 @@ export function CatalogView({
   onUpdateCatalogItem,
   onDeleteCatalogItem,
   onQuoteCatalogItem,
+  onReceiptCatalogItem,
 }: CatalogViewProps) {
   const [categoryFilter, setCategoryFilter] = useState<CatalogCategory | 'ALL'>('ALL');
   const [localSearch, setLocalSearch] = useState('');
@@ -540,6 +543,15 @@ export function CatalogView({
                   <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
                     <button
                       type="button"
+                      onClick={() => onReceiptCatalogItem(item)}
+                      aria-label={`Sell ${item.name} on receipt`}
+                      className="inline-flex items-center gap-1.5 rounded border border-emerald-500/40 bg-emerald-500/15 px-3 py-1.5 text-xs font-medium text-emerald-300 hover:bg-emerald-500/25"
+                    >
+                      <ReceiptIcon className="h-3.5 w-3.5" />
+                      <span>Receipt</span>
+                    </button>
+                    <button
+                      type="button"
                       onClick={() => onQuoteCatalogItem(item)}
                       aria-label={`Bill ${item.name} on invoice`}
                       className="inline-flex items-center gap-1.5 rounded border border-[#0099FF]/40 bg-[#0077ED]/15 px-3 py-1.5 text-xs font-medium text-[#4CC9FF] hover:bg-[#0077ED]/25"
@@ -615,6 +627,16 @@ export function CatalogView({
                       </td>
                       <td className="px-4 py-3 text-right whitespace-nowrap">
                         <div className="inline-flex items-center justify-end gap-1">
+                          <button
+                            type="button"
+                            onClick={() => onReceiptCatalogItem(item)}
+                            title="Issue Direct Sale Receipt for this model"
+                            aria-label={`Sell ${item.name} on receipt`}
+                            className="inline-flex items-center gap-1 rounded border border-emerald-500/40 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-medium text-emerald-300 hover:bg-emerald-500/25"
+                          >
+                            <ReceiptIcon className="h-3 w-3" />
+                            <span>Receipt</span>
+                          </button>
                           <button
                             type="button"
                             onClick={() => onQuoteCatalogItem(item)}

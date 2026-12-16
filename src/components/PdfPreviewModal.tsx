@@ -529,6 +529,12 @@ export function PdfPreviewModal({
             ? 'OFFICIAL RECEIPT — PARTIAL DEPOSIT RECORDED'
             : 'OFFICIAL RECEIPT — PAYMENT CONFIRMED';
 
+      const receiptItems = receipt.lineItems ?? [];
+      const receiptItemTotals =
+        receiptItems.length > 0
+          ? calculateInvoiceTotals(receiptItems, receipt.amount, receipt.currency)
+          : null;
+
       return (
         <div className="space-y-6">
           {renderPaperHeader('Official Receipt', receipt.receiptNumber, [
@@ -575,10 +581,14 @@ export function PdfPreviewModal({
               {[
                 ['Received From', client?.name ?? 'Client'],
                 ['Contact Person', client ? `${client.contactPerson} (${client.phone})` : '—'],
-                ['Billing Address', client?.billingAddress ?? '—'],
+                ['Billing Address', client?.billingAddress || '—'],
                 [
                   'Applied To Invoice',
-                  linkedInv ? linkedInv.invoiceNumber : 'Standalone Account Receipt',
+                  linkedInv
+                    ? linkedInv.invoiceNumber
+                    : receiptItems.length > 0
+                      ? 'Direct Sale Receipt (Itemized)'
+                      : 'Standalone Account Receipt',
                 ],
                 ...(invTotals && linkedInv
                   ? [
@@ -609,6 +619,104 @@ export function PdfPreviewModal({
               ))}
             </div>
           </div>
+
+          {receiptItems.length > 0 && receiptItemTotals && (
+            <div className="space-y-3">
+              <div className="text-[10px] font-bold uppercase tracking-wider text-[#0066CC]">
+                Products &amp; Hardware Delivered ({receiptItems.length})
+              </div>
+              <div className="overflow-x-auto">
+                <table className="w-full border-collapse text-left text-xs">
+                  <thead>
+                    <tr className="bg-[#021033] text-white text-[10px] uppercase tracking-wider border-b-2 border-[#0099FF]">
+                      <th className="py-2 px-3">#</th>
+                      <th className="py-2 px-3">Product / Specs / Serial</th>
+                      <th className="py-2 px-3 text-right">Qty</th>
+                      <th className="py-2 px-3 text-right">Unit Price</th>
+                      <th className="py-2 px-3 text-right">Disc / Tax</th>
+                      <th className="py-2 px-3 text-right">Line Total</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-200">
+                    {receiptItems.map((item, idx) => {
+                      const calc = calculateLineItemTotals(item, receipt.currency);
+                      const details = formatLineItemDetails(item);
+                      return (
+                        <tr key={item.id} className={idx % 2 === 1 ? 'bg-slate-50/70' : ''}>
+                          <td className="py-2 px-3 font-mono text-slate-500">
+                            {String(idx + 1).padStart(2, '0')}
+                          </td>
+                          <td className="py-2 px-3">
+                            <div className="font-semibold text-slate-900">{item.description}</div>
+                            {details && (
+                              <div className="text-[11px] text-slate-500 mt-0.5">{details}</div>
+                            )}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-800">
+                            {item.quantity}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono tabular-nums text-slate-800 whitespace-nowrap">
+                            {formatCurrency(item.unitPrice, receipt.currency)}
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono text-[11px] text-slate-500 whitespace-nowrap">
+                            {item.discountPercent}% / {item.taxPercent}%
+                          </td>
+                          <td className="py-2 px-3 text-right font-mono font-semibold tabular-nums text-slate-900 whitespace-nowrap">
+                            {formatCurrency(calc.lineTotal, receipt.currency)}
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+
+              <div className="flex justify-end">
+                <div className="w-full sm:w-72 rounded-md border border-slate-200 bg-slate-50 p-3.5 space-y-1.5 text-xs">
+                  <div className="flex justify-between text-slate-600">
+                    <span>Subtotal</span>
+                    <span className="font-mono tabular-nums">
+                      {formatCurrency(receiptItemTotals.subtotal, receipt.currency)}
+                    </span>
+                  </div>
+                  {receiptItemTotals.totalDiscount > 0 && (
+                    <div className="flex justify-between text-slate-600">
+                      <span>Discounts</span>
+                      <span className="font-mono tabular-nums">
+                        -{formatCurrency(receiptItemTotals.totalDiscount, receipt.currency)}
+                      </span>
+                    </div>
+                  )}
+                  <div className="flex justify-between text-slate-600">
+                    <span>Tax / VAT</span>
+                    <span className="font-mono tabular-nums">
+                      {formatCurrency(receiptItemTotals.totalTax, receipt.currency)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between border-t border-slate-200 pt-1.5 font-bold text-slate-900">
+                    <span>Items Total</span>
+                    <span className="font-mono tabular-nums">
+                      {formatCurrency(receiptItemTotals.grandTotal, receipt.currency)}
+                    </span>
+                  </div>
+                  <div className="flex justify-between text-emerald-700 font-semibold">
+                    <span>Amount Paid</span>
+                    <span className="font-mono tabular-nums">
+                      {formatCurrency(receipt.amount, receipt.currency)}
+                    </span>
+                  </div>
+                  {receiptItemTotals.balanceDue > 0.01 && (
+                    <div className="flex justify-between border-t border-amber-200 pt-1 text-amber-700 font-bold">
+                      <span>Remaining Balance</span>
+                      <span className="font-mono tabular-nums">
+                        {formatCurrency(receiptItemTotals.balanceDue, receipt.currency)}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+            </div>
+          )}
 
           {receipt.notes && (
             <div className="text-xs text-slate-600 border-t border-slate-200 pt-3">
