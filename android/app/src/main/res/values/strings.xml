@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">Mudde AI</string>
+    <string name="title_activity_main">Mudde AI</string>
+    <string name="package_name">com.muddeai.ops</string>
+    <string name="custom_url_scheme">com.muddeai.ops</string>
+</resources>

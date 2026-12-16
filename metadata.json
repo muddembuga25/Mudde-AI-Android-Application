@@ -1,0 +1,6 @@
+{
+  "name": "Mudde AI — Back-Office Operations & Billing",
+  "description": "Enterprise client relationship, invoicing, receipt management, and executive PDF reporting portal for Mudde AI (muddeai.com).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

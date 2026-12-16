@@ -1,0 +1,14 @@
+{
+	"appId": "com.muddeai.ops",
+	"appName": "Mudde AI",
+	"webDir": "dist",
+	"server": {
+		"androidScheme": "https"
+	},
+	"android": {
+		"backgroundColor": "#030917",
+		"allowMixedContent": false,
+		"captureInput": true,
+		"webContentsDebuggingEnabled": false
+	}
+}
