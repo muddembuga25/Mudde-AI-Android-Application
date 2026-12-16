@@ -1,8 +1,10 @@
 import {
   Check,
+  CloudUpload,
   Copy,
   Download,
   FileDown,
+  LogOut,
   Plus,
   RotateCcw,
   Save,
@@ -21,7 +23,16 @@ import type {
 } from '../types/billing';
 import { resolveInstallShareUrl } from '../utils/androidApp';
 import { formatCatalogCategoryLabel, formatCurrency } from '../utils/billingMath';
+import {
+  getCachedDriveAccessToken,
+  getCachedDriveUser,
+  initGoogleDriveAuth,
+  MUDDE_DRIVE_FOLDER_NAME,
+  signInWithGoogleDrive,
+  signOutGoogleDrive,
+} from '../utils/googleDrive';
 import { ConfirmDialog } from './ConfirmDialog';
+import { GoogleSignInButton } from './GoogleSignInButton';
 import { PWAInstallButton } from './PWAInstallButton';
 import { QRCodeSvg } from './QRCodeSvg';
 
@@ -69,6 +80,14 @@ export function CompanyVaultView({
   const [newItemUnit, setNewItemUnit] = useState('Unit');
   const [newPaymentMethod, setNewPaymentMethod] = useState('');
   const [copiedAndroidLink, setCopiedAndroidLink] = useState(false);
+  const [driveConnected, setDriveConnected] = useState(() =>
+    Boolean(getCachedDriveAccessToken())
+  );
+  const [driveEmail, setDriveEmail] = useState<string | null>(
+    () => getCachedDriveUser()?.email ?? null
+  );
+  const [driveBusy, setDriveBusy] = useState(false);
+  const [driveError, setDriveError] = useState<string | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
   const androidShareUrl = resolveInstallShareUrl(
@@ -78,6 +97,19 @@ export function CompanyVaultView({
   useEffect(() => {
     setForm(db.company);
   }, [db.company]);
+
+  useEffect(() => {
+    return initGoogleDriveAuth(
+      (user) => {
+        setDriveConnected(true);
+        setDriveEmail(user.email ?? user.displayName ?? 'Connected');
+      },
+      () => {
+        setDriveConnected(false);
+        setDriveEmail(null);
+      }
+    );
+  }, []);
 
   const handleSaveProfile = (e: React.FormEvent) => {
     e.preventDefault();
@@ -712,6 +744,69 @@ export function CompanyVaultView({
                     Cancel
                   </button>
                 </div>
+              </div>
+            )}
+          </div>
+
+          {/* Google Drive Cloud PDF Backup */}
+          <div className="rounded-lg border border-[#152852] bg-[#0A1633] p-5 space-y-3">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <CloudUpload className="h-4 w-4 text-[#4CC9FF]" />
+                <h3 className="text-sm font-semibold text-slate-100">
+                  Google Drive PDF Archive
+                </h3>
+              </div>
+              {driveConnected && (
+                <span className="font-mono text-[10px] text-emerald-400">Connected</span>
+              )}
+            </div>
+            <p className="text-xs text-slate-400 leading-relaxed">
+              Save invoices, official receipts, client statements, and ledger PDFs directly into
+              your <span className="font-mono text-[#4CC9FF]">{MUDDE_DRIVE_FOLDER_NAME}</span>{' '}
+              folder in Google Drive with your permission.
+            </p>
+            {driveConnected ? (
+              <div className="flex items-center justify-between gap-2 rounded-md border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs">
+                <span className="truncate text-emerald-200">{driveEmail || 'Google Drive Ready'}</span>
+                <button
+                  type="button"
+                  onClick={async () => {
+                    await signOutGoogleDrive();
+                    setDriveConnected(false);
+                    setDriveEmail(null);
+                  }}
+                  className="inline-flex items-center gap-1 rounded border border-[#152852] bg-[#040C1E] px-2 py-1 text-[11px] text-slate-300 hover:text-white shrink-0"
+                >
+                  <LogOut className="h-3 w-3" />
+                  <span>Disconnect</span>
+                </button>
+              </div>
+            ) : (
+              <div className="space-y-2">
+                <GoogleSignInButton
+                  onClick={async () => {
+                    setDriveBusy(true);
+                    setDriveError(null);
+                    try {
+                      const res = await signInWithGoogleDrive();
+                      setDriveConnected(true);
+                      setDriveEmail(res.user.email ?? res.user.displayName ?? 'Connected');
+                    } catch (err) {
+                      setDriveError(
+                        (err as Error)?.message ||
+                          'Google sign-in was cancelled or blocked. Allow pop-ups and retry.'
+                      );
+                    } finally {
+                      setDriveBusy(false);
+                    }
+                  }}
+                  disabled={driveBusy}
+                  label={driveBusy ? 'Connecting...' : 'Sign in with Google'}
+                />
+                {driveError && (
+                  <p className="text-[11px] text-rose-300">{driveError}</p>
+                )}
               </div>
             )}
           </div>

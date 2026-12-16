@@ -801,6 +801,9 @@ export default function App() {
           onShared={(filename) =>
             pushToast('PDF ready to share', filename, 'info')
           }
+          onSavedToDrive={(filename) =>
+            pushToast('Saved to Google Drive', `${filename} · Mudde AI PDFs`, 'success')
+          }
         />
       )}
 
